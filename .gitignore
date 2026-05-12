@@ -1,0 +1,8 @@
+.bsp/
+.metals/
+.scala-build/
+.scala_dependencies/
+.scala_sources/
+project/project/
+project/target/
+target/
