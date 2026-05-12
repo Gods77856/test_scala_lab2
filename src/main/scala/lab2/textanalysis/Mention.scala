@@ -5,6 +5,8 @@ package lab2.textanalysis
  *
  * Resolucion completa:
  * - Se conservaron las firmas publicas pedidas en EJERCICIOS.md.
+ * - Las marcas EJERCICIO de este archivo siguen la misma numeracion que la
+ *   guia, para que cada bloque pueda auditarse contra su test asociado.
  * - La jerarquia se resuelve con herencia y despacho dinamico.
  * - Las heuristicas se modelan con traits para poder agregar nuevos filtros.
  * - El procesamiento no usa if, match, isInstanceOf ni asInstanceOf para
@@ -14,7 +16,8 @@ package lab2.textanalysis
 // EJERCICIO 1: clase base abstracta.
 // Mention representa el contrato comun de la jerarquia: toda mencion conserva
 // su texto y expone un tipo legible. La clase base tambien define describe,
-// que reutiliza mentionType y por eso se beneficia del despacho dinamico.
+// que reutiliza mentionType y por eso se beneficia del despacho dinamico
+// cuando el objeto real es UserMention, HashtagMention u otro subtipo futuro.
 abstract class Mention(val text: String) {
   def mentionType: String
 
@@ -67,6 +70,7 @@ object MentionAnalyzer {
   // EJERCICIO 3.C resuelto:
   // groupBy produce Map[String, List[Mention]]. Luego mapValues calcula el
   // tamano de cada grupo, y toMap materializa el resultado como Map[String, Int].
+  // El orden de impresion del Map no forma parte del contrato del ejercicio.
   def countByType(mentions: List[Mention]): Map[String, Int] =
     mentions.groupBy(_.mentionType).view.mapValues(_.size).toMap
 }

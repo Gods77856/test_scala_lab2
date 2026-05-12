@@ -1,6 +1,8 @@
 # Guia de Ejercicios
 
-Este documento acompana los `TODO` de `src/main/scala/lab2/textanalysis/Mention.scala`. La idea es que puedas resolver el laboratorio de forma incremental: implementas una parte, corres los tests y observas que cambia.
+Este documento acompana las marcas `EJERCICIO` de `src/main/scala/lab2/textanalysis/Mention.scala`. La idea es que puedas resolver o auditar el laboratorio de forma incremental: revisas una responsabilidad, corres los tests y verificas que el diseno sigue siendo polimorfico.
+
+En la rama `main`, `Mention.scala` funciona como plantilla y contiene cuerpos `???` para completar. En la rama `Resolution`, el mismo archivo contiene la implementacion completa y los comentarios deben leerse como una explicacion de por que cada decision resuelve el ejercicio.
 
 ## Antes de empezar
 
@@ -14,7 +16,22 @@ def descriptions(mentions: List[Mention]): List[String]
 def countByType(mentions: List[Mention]): Map[String, Int]
 ```
 
-Puedes cambiar los cuerpos marcados con `???`, pero conserva paquetes, clases, objetos y nombres de metodos.
+En `main`, puedes cambiar los cuerpos marcados con `???`, pero conserva paquetes, clases, objetos y nombres de metodos. En `Resolution`, verifica que no queden `???` ni `TODO` pendientes en el codigo principal.
+
+## Correspondencia con `Mention.scala`
+
+La guia y el codigo deben mantenerse alineados asi:
+
+| Seccion de la guia | Bloque de codigo |
+| --- | --- |
+| Ejercicio 1 | `Mention`, `UserMention`, `HashtagMention` |
+| Ejercicio 2 | `MentionFilter`, `ParityFilter` |
+| Ejercicio 3.A | `MentionAnalyzer.filterValid` |
+| Ejercicio 3.B | `MentionAnalyzer.descriptions` |
+| Ejercicio 3.C | `MentionAnalyzer.countByType` |
+| Flujo completo | `MainExamen.main` |
+
+Si agregas nuevos ejercicios, agrega tambien una marca equivalente en `Mention.scala` y un test que capture el comportamiento esperado.
 
 ## Ejercicio 1: clases concretas de la jerarquia
 
@@ -195,6 +212,8 @@ List[Mention]
   -> Map[String, Int]
 ```
 
+Nota: `Map` no promete un orden de impresion estable. Por eso los tests comparan mapas como valores, no lineas impresas en un orden particular.
+
 Test relacionado:
 
 - `MentionAnalyzer.countByType cuenta menciones por tipo`
@@ -237,7 +256,11 @@ Map(
 )
 ```
 
+Al ejecutar `MainExamen`, el orden de las lineas de estadisticas puede variar porque proviene de recorrer un `Map`. Lo importante es que las cantidades sean correctas.
+
 ## Estrategia recomendada de resolucion
+
+Esta estrategia aplica a la rama `main`. En `Resolution`, usala como checklist de auditoria.
 
 1. Implementa solo `UserMention` y `HashtagMention`.
 2. Ejecuta `sbt test` y observa que tests pasan y cuales siguen fallando.
@@ -245,6 +268,8 @@ Map(
 4. Ejecuta nuevamente los tests.
 5. Implementa `filterValid`, luego `descriptions`, luego `countByType`.
 6. Cuando todo pase, compara con `solutions/MentionSolution.scala`.
+
+Si estas trabajando sobre la plantilla sin resolver y solo quieres verificar sintaxis, usa `sbt Test/compile`. Si estas sobre una resolucion completa, usa `sbt test`.
 
 ## Errores comunes
 
