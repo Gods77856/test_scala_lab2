@@ -7,13 +7,16 @@ package lab2.textanalysis
  * - Resolver unicamente los cuerpos marcados con TODO/???.
  * - Conservar nombres, paquetes y firmas: los tests dependen de ellos.
  * - Leer GUT.md para teoria y EJERCICIOS.md para la guia paso a paso.
+ * - Las marcas EJERCICIO de este archivo siguen la misma numeracion que la
+ *   guia, para que cada bloque pueda verificarse contra su test asociado.
  * - No usar if, match, isInstanceOf ni asInstanceOf para distinguir subtipos
  *   de Mention cuando puedas resolverlo con polimorfismo.
  */
 
 // EJERCICIO 1: clase base abstracta.
 // Toda mencion tiene texto y sabe describirse. El tipo concreto queda delegado
-// a las subclases mediante mentionType.
+// a las subclases mediante mentionType, que se resolvera por despacho dinamico
+// cuando el objeto real sea UserMention, HashtagMention u otro subtipo futuro.
 abstract class Mention(val text: String) {
   def mentionType: String
 
@@ -68,6 +71,7 @@ object MentionAnalyzer {
   // EJERCICIO 3.C:
   // TODO: agrupar por mentionType y convertir cada grupo en su cantidad.
   // Resultado esperado: Map[String, Int].
+  // Nota: el orden de impresion del Map no forma parte del contrato.
   def countByType(mentions: List[Mention]): Map[String, Int] =
     ???
 }
