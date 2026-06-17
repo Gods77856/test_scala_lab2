@@ -25,17 +25,15 @@ abstract class Mention(val text: String) {
 
 // EJERCICIO 1.A:
 // Implementar mentionType para una mencion de usuario.
-// Valor esperado por los tests: "Usuario".
 final class UserMention(text: String) extends Mention(text) {
-  // TODO: reemplazar ??? por el String exacto que identifica este subtipo.
+  // TODO: completar con el tipo exacto que espera la especificacion.
   override def mentionType: String = ???
 }
 
 // EJERCICIO 1.B:
 // Implementar mentionType para una mencion de hashtag.
-// Valor esperado por los tests: "Hashtag".
 final class HashtagMention(text: String) extends Mention(text) {
-  // TODO: reemplazar ??? por el String exacto que identifica este subtipo.
+  // TODO: completar con el tipo exacto que espera la especificacion.
   override def mentionType: String = ???
 }
 
@@ -46,10 +44,9 @@ trait MentionFilter {
 }
 
 // EJERCICIO 2:
-// Implementar una heuristica que acepta solo menciones cuyo texto tiene
-// longitud par. Pista: usar m.text.length y el operador modulo (%).
+// Implementar la heuristica de validacion pedida por los tests.
 object ParityFilter extends MentionFilter {
-  // TODO: retornar true si la longitud de m.text es par.
+  // TODO: retornar true cuando la mencion sea valida.
   override def isValid(m: Mention): Boolean = ???
 }
 
@@ -69,8 +66,8 @@ object MentionAnalyzer {
     ???
 
   // EJERCICIO 3.C:
-  // TODO: agrupar por mentionType y convertir cada grupo en su cantidad.
-  // Resultado esperado: Map[String, Int].
+  // TODO: calcular cuantas menciones hay de cada tipo.
+  // Resultado esperado por la firma: Map[String, Int].
   // Nota: el orden de impresion del Map no forma parte del contrato.
   def countByType(mentions: List[Mention]): Map[String, Int] =
     ???

@@ -226,7 +226,274 @@ def descriptions(mentions: List[Mention]): List[String]
 def countByType(mentions: List[Mention]): Map[String, Int]
 ```
 
+## Caso 6: Cargar diccionarios
+
+**Sintomas comunes:**
+
+- El parcial pide completar `Dictionary.scala`.
+- Hay archivos `data/people.txt`, `data/universities.txt`, `data/languages.txt`,
+  `data/organizations.txt` o `data/places.txt`.
+- La firma se parece a `loadFromFile(filePath, entityType)` o `loadAll()`.
+
+**Receta:**
+
+1. Lee el archivo linea por linea.
+2. Hace `trim` para sacar espacios sobrantes.
+3. Filtra lineas vacias con `.filter(_.nonEmpty)`.
+4. Convierte cada linea en la clase correcta segun `entityType`.
+5. En `loadAll`, concatena todas las listas con `++`.
+
+**Solucion base para adaptar:**
+
+```scala
+import scala.io.Source
+
+object Dictionary {
+  private def createEntity(text: String, entityType: String): NamedEntity =
+    entityType match {
+      case "Person"              => new Person(text)
+      case "University"          => new University(text)
+      case "ProgrammingLanguage" => new ProgrammingLanguage(text)
+      case "Organization"        => new Organization(text)
+      case "Place"               => new Place(text)
+      case other                 => throw new IllegalArgumentException(s"Tipo desconocido: $other")
+    }
+
+  def loadFromFile(filePath: String, entityType: String): List[NamedEntity] = {
+    val source = Source.fromFile(filePath)
+    try {
+      source.getLines().map(_.trim).filter(_.nonEmpty)
+        .map(line => createEntity(line, entityType))
+        .toList
+    } finally {
+      source.close()
+    }
+  }
+
+  def loadAll(): List[NamedEntity] =
+    loadFromFile("data/people.txt", "Person") ++
+      loadFromFile("data/universities.txt", "University") ++
+      loadFromFile("data/languages.txt", "ProgrammingLanguage") ++
+      loadFromFile("data/organizations.txt", "Organization") ++
+      loadFromFile("data/places.txt", "Place")
+}
+```
+
+**Defensa corta:**
+
+El `match` aparece solo para convertir strings externos del archivo en objetos.
+Una vez creados los objetos, el resto del sistema debe operar con polimorfismo.
+
+## Caso 7: Detectar entidades en texto
+
+**Sintomas comunes:**
+
+- El parcial pide completar `Analyzer.detectEntities(text, dictionary)`.
+- Te dan un texto libre y una `List[NamedEntity]`.
+- Debes devolver las entidades cuyo `entity.text` aparece dentro del texto.
+
+**Receta:**
+
+1. Recorre el diccionario, no el texto palabra por palabra.
+2. Conserva las entidades donde `text.contains(entity.text)` sea verdadero.
+3. Usa `filter`, porque queres una sublista del diccionario.
+4. No dupliques entidades por cantidad de apariciones en el texto.
+
+**Solucion base:**
+
+```scala
+object Analyzer {
+  def detectEntities(
+      text: String,
+      dictionary: List[NamedEntity]
+  ): List[NamedEntity] =
+    dictionary.filter(entity => text.contains(entity.text))
+}
+```
+
+**Si el test pide ignorar mayusculas:**
+
+```scala
+def detectEntities(
+    text: String,
+    dictionary: List[NamedEntity]
+): List[NamedEntity] = {
+  val normalizedText = text.toLowerCase
+
+  dictionary.filter(entity =>
+    normalizedText.contains(entity.text.toLowerCase)
+  )
+}
+```
+
+## Caso 8: Formatear resultados
+
+**Sintomas comunes:**
+
+- El parcial pide completar `Formatters.formatNERResult`.
+- La salida esperada tiene varias lineas.
+- Si no hay entidades, debe aparecer `(sin entidades detectadas)`.
+- Para estadisticas, piden ordenar de mayor a menor cantidad.
+
+**Receta para NER por post:**
+
+1. Construye primero la linea `Post: "titulo"`.
+2. Si `entities.isEmpty`, devuelve el post y la linea sin entidades.
+3. Si hay entidades, transforma cada una con `entity.describe`.
+4. Une todo con `.mkString("\n")`.
+
+**Solucion base:**
+
+```scala
+def formatNERResult(postTitle: String, entities: List[NamedEntity]): String = {
+  val header = "Post: \"" + postTitle + "\""
+
+  if (entities.isEmpty) {
+    s"$header\n  (sin entidades detectadas)"
+  } else {
+    val entityLines = entities.map(entity => s"  ${entity.describe}")
+
+    (header :: "Entidades detectadas:" :: entityLines).mkString("\n")
+  }
+}
+```
+
+**Receta para estadisticas:**
+
+1. Convierte el `Map` en lista con `.toList`.
+2. Ordena con `.sortBy { case (_, count) => -count }`.
+3. Formatea cada par con `s"$entityType: $count"`.
+4. Agrega el encabezado.
+
+**Solucion base:**
+
+```scala
+def formatEntityStats(counts: Map[String, Int]): String = {
+  val lines = counts.toList
+    .sortBy { case (_, count) => -count }
+    .map { case (entityType, count) => s"$entityType: $count" }
+
+  ("=== Estadisticas de entidades ===" :: lines).mkString("\n")
+}
+```
+
+## Caso 9: Integrar el sistema completo
+
+**Sintomas comunes:**
+
+- El parcial pide completar `Main.scala`.
+- Ya existen `Dictionary`, `Analyzer`, `Formatters` y `FileIO`.
+- Hay que mostrar resultados por post y estadisticas globales.
+
+**Receta:**
+
+1. Carga el diccionario con `Dictionary.loadAll()`.
+2. Obtiene posts/titulos usando el `FileIO` provisto.
+3. Para cada titulo, detecta entidades.
+4. Imprime el resultado formateado de ese titulo.
+5. Junta todas las entidades detectadas con `flatMap`.
+6. Cuenta por tipo con `Analyzer.countByType`.
+7. Imprime las estadisticas con `Formatters.formatEntityStats`.
+
+**Template adaptable:**
+
+```scala
+val dictionary = Dictionary.loadAll()
+val posts = FileIO.fetchPosts(feedUrl)      // CAMBIAR por la funcion provista
+val titles = FileIO.extractTitles(posts)    // CAMBIAR por la funcion provista
+
+val allDetected = titles.flatMap { title =>
+  val detected = Analyzer.detectEntities(title, dictionary)
+  println(Formatters.formatNERResult(title, detected))
+  println()
+  detected
+}
+
+val counts = Analyzer.countByType(allDetected)
+println(Formatters.formatEntityStats(counts))
+```
+
+**Chequeo mental:**
+
+Si un titulo contiene `"Scala"` y `"EPFL"`, el informe debe mostrar
+`[ProgrammingLanguage] Scala` y `[University] EPFL`. Al final, ambas entidades
+deben aportar a las estadisticas globales.
+
+## Caso 10: Resolver estadisticas jerarquicas
+
+**Sintomas comunes:**
+
+- El enunciado habla de "punto estrella".
+- Pide que `Technology` incluya tambien `ProgrammingLanguage`.
+- Pide que `Organization` incluya tambien `University`.
+- Pide mostrar conteos directos y acumulados.
+
+**Receta recomendada si podes modificar la jerarquia:**
+
+1. Agrega en `NamedEntity` un metodo `hierarchyTypes`.
+2. Por defecto, devuelve `List(entityType)`.
+3. En `University`, devuelve `List("Organization", "University")`.
+4. En `ProgrammingLanguage`, devuelve `List("Technology", "ProgrammingLanguage")`.
+5. Cuenta con `flatMap(_.hierarchyTypes).groupBy(identity)`.
+
+**Solucion base:**
+
+```scala
+def countByHierarchy(entities: List[NamedEntity]): Map[String, Int] =
+  entities
+    .flatMap(_.hierarchyTypes)
+    .groupBy(identity)
+    .view
+    .mapValues(_.size)
+    .toMap
+```
+
+**Si no podes modificar `NamedEntity`:**
+
+Usa el helper del [Snippet 10](GUT.md#10-estadisticas-jerarquicas-template). En
+una defensa, aclara que es un plan B porque el esqueleto no dejo ubicar ese
+comportamiento dentro de las clases.
+
+## Caso 11: Defender decisiones de diseno
+
+**Preguntas probables y respuestas cortas:**
+
+**Por que `describe` funciona para todas las subclases?**
+
+Porque `describe` esta definido en la clase base y llama a `entityType`. El
+metodo `entityType` se resuelve por despacho dinamico segun la instancia real:
+`Person`, `University`, `ProgrammingLanguage`, etc.
+
+**Por que no conviene usar `match` para imprimir cada entidad?**
+
+Porque cada nuevo subtipo obligaria a modificar el codigo que imprime. Con
+polimorfismo, el codigo general solo llama a `entity.describe`.
+
+**Por que `University` hereda de `Organization`?**
+
+Porque una universidad es conceptualmente una organizacion. Eso permite expresar
+la relacion del dominio y resolver estadisticas jerarquicas.
+
+**Por que `ProgrammingLanguage` hereda de `Technology`?**
+
+Porque un lenguaje de programacion es una tecnologia. La herencia representa esa
+relacion conceptual.
+
+**Por que `Dictionary` puede usar `match` con strings?**
+
+Porque esta convirtiendo datos externos en objetos del dominio. El problema no
+es usar `match` nunca, sino usarlo para preguntar por subtipos cuando el
+polimorfismo ya resuelve el comportamiento.
+
+**Donde esta la encapsulacion?**
+
+El texto y el comportamiento de descripcion estan en la entidad. La carga de
+archivos esta en `Dictionary`/`FileIO`. La deteccion y conteo estan en
+`Analyzer`. El formato de strings esta en `Formatters`.
+
 ## Flujo de resolucion recomendado
+
+Para el esqueleto chico de practica (`Mention.scala`):
 
 1. Completa primero la jerarquia: `UserMention` y `HashtagMention`.
 2. Corre `sbt test` o `sbt Test/compile` para ver el proximo error.
@@ -234,8 +501,17 @@ def countByType(mentions: List[Mention]): Map[String, Int]
 4. Implementa procesamiento de listas con `filter` y `map`.
 5. Implementa estadisticas con `groupBy`.
 6. Revisa que no queden `???`.
-7. Compara con [solutions/MentionSolution.scala](solutions/MentionSolution.scala)
-   solo despues de intentar resolverlo.
+
+Para un esqueleto parecido a la consigna real del Lab 2:
+
+1. Completa `NamedEntity.scala`: clase base, subclases directas e intermedias.
+2. Completa `Dictionary.scala`: `loadFromFile`, constructor por tipo y `loadAll`.
+3. Completa `Analyzer.scala`: `detectEntities` y `countByType`.
+4. Completa `Formatters.scala`: resultado por post y estadisticas ordenadas.
+5. Completa `Main.scala`: carga, deteccion por titulo, acumulacion y salida final.
+6. Si aparece el punto estrella, agrega conteos jerarquicos.
+7. Recien al final compara con las soluciones explicadas en [GUT.md](GUT.md) y
+   en este archivo.
 
 ## Anti-patrones que suelen desaprobarse
 
