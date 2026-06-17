@@ -1,114 +1,109 @@
-# GUT - Guia Util de Teoria
+# Snippets y Templates Listos para Usar
 
-Esta guia resume las ideas que necesitas aplicar para resolver el laboratorio y reconocer el tipo de decisiones que suelen aparecer en parciales de POO.
+Este archivo es una biblioteca de patrones para copiar, pegar y adaptar. En cada
+snippet, cambia solamente los nombres marcados con `CAMBIAR AQUI` y conserva las
+firmas que pida el enunciado o el test.
 
-## 1. El objetivo pedagogico
+Regla central del Lab 2: si tenes una `List[ClaseBase]`, no preguntes por la
+clase concreta con `isInstanceOf`, `asInstanceOf`, `getClass` o `match`. Envia
+mensajes polimorficos: `_.describe`, `_.entityType`, `filter.isValid`, etc.
 
-El punto no es solamente que el codigo funcione. El objetivo es que el modelo exprese bien el dominio:
+## 1. Jerarquia de Clases (Template)
 
-- Una mencion sabe cual es su texto.
-- Cada subtipo de mencion sabe cual es su tipo.
-- Un filtro sabe decidir si una mencion es valida.
-- El analizador coordina objetos y colecciones sin conocer detalles internos innecesarios.
+**Usalo cuando pidan:** modelar entidades, publicaciones, menciones, usuarios,
+items, productos, tecnologias o cualquier familia donde varios subtipos deban
+usarse como una misma clase base.
 
-En POO, los datos y el comportamiento relacionado tienden a vivir juntos. Si una entidad debe "describirse", esa responsabilidad debe estar en la entidad o en su jerarquia, no dispersa en condicionales externos.
-
-## 2. Herencia y jerarquias de tipos
-
-La herencia permite representar una relacion conceptual del tipo "A es un B". En este laboratorio:
-
-```scala
-final class UserMention(text: String) extends Mention(text)
-```
-
-se lee como: una `UserMention` es una `Mention`.
-
-`Mention` es abstracta porque define una idea comun, pero incompleta. Toda mencion tiene `text` y puede describirse, pero el valor de `mentionType` depende del subtipo concreto.
-
-La misma idea aparece en otros dominios:
-
-- `Person`, `Place` y `Organization` podrian extender `NamedEntity`.
-- `University` podria extender `Organization`.
-- Un feed `LocalhostFeed` podria extender un contrato base de feeds.
-
-La pregunta de diseno es: "este nuevo concepto pertenece a la misma familia y debe poder usarse donde se espera el tipo base?". Si la respuesta es si, una jerarquia puede ser razonable.
-
-## 3. Polimorfismo: la regla de oro
-
-El polimorfismo permite operar de forma uniforme sobre objetos distintos:
+### Template generico
 
 ```scala
-val mentions: List[Mention] = List(
-  new UserMention("@ada"),
-  new HashtagMention("#scala")
-)
+// 1. CLASE BASE ABSTRACTA
+abstract class BaseEntity(val text: String) { // CAMBIAR AQUI: BaseEntity y text
+  def entityType: String                      // CAMBIAR AQUI: nombre del metodo
 
-mentions.map(_.describe)
+  // Comportamiento comun: usa despacho dinamico.
+  def describe: String = s"[$entityType] $text"
+}
+
+// 2. CLASE CONCRETA
+final class SpecificEntity(text: String) extends BaseEntity(text) { // CAMBIAR AQUI
+  override def entityType: String = "Specific"                      // CAMBIAR AQUI
+}
 ```
 
-La lista tiene elementos de distintos subtipos, pero el codigo solo necesita saber que todos son `Mention`.
-
-La catedra suele ser estricta con esta regla:
+### Aplicado al laboratorio
 
 ```scala
-// Mal cuando el polimorfismo alcanza.
-if (m.isInstanceOf[UserMention]) "[Usuario] ..."
-else "[Hashtag] ..."
+abstract class Mention(val text: String) {
+  def mentionType: String
+
+  def describe: String = s"[$mentionType] $text"
+}
+
+final class UserMention(text: String) extends Mention(text) {
+  override def mentionType: String = "Usuario"
+}
+
+final class HashtagMention(text: String) extends Mention(text) {
+  override def mentionType: String = "Hashtag"
+}
 ```
+
+### Como adaptar en parcial
+
+- Cambia `Mention` por la clase base que pida la consigna.
+- Cambia `text` por el atributo comun que deben compartir los subtipos.
+- Cambia `mentionType` por el metodo abstracto que diferencie subtipos.
+- Devuelve el `String` exacto esperado por los tests, respetando mayusculas.
+- No reimplementes `describe` en cada subclase si la clase base ya puede hacerlo.
+
+## 2. Contratos y Filtros (Traits + Objects) (Template)
+
+**Usalo cuando pidan:** heuristicas, reglas de validacion, filtros
+intercambiables, analizadores configurables o condiciones que puedan cambiar.
+
+### Template generico
 
 ```scala
-// Bien: se envia un mensaje al objeto.
-m.describe
+// 1. EL CONTRATO
+trait EntityFilter { // CAMBIAR AQUI: nombre del trait
+  def isValid(e: BaseEntity): Boolean // CAMBIAR AQUI: tipo y nombre del metodo
+}
+
+// 2. UNA IMPLEMENTACION SIN ESTADO
+object SpecificFilter extends EntityFilter { // CAMBIAR AQUI: nombre del filtro
+  override def isValid(e: BaseEntity): Boolean = {
+    // CAMBIAR AQUI: logica de validacion.
+    // Ejemplos:
+    // e.text.startsWith("#")
+    // e.text.length % 2 == 0
+    // e.text.contains("Scala")
+    ???
+  }
+}
 ```
 
-El objeto concreto decide como responder a traves de su implementacion de `mentionType`. Si manana aparece `UrlMention`, el codigo que llama a `describe` no necesita cambiar.
-
-## 4. Encapsulacion y responsabilidades
-
-Encapsular significa ubicar cada decision en el lugar que corresponde:
-
-- `Mention` concentra comportamiento comun de las menciones.
-- `UserMention` y `HashtagMention` definen solo lo especifico de cada subtipo.
-- `MentionFilter` define el contrato de validacion.
-- `ParityFilter` implementa una heuristica concreta.
-- `MentionAnalyzer` procesa colecciones y coordina objetos.
-
-Evita que una clase haga todo. Tambien evita que el analizador conozca detalles de cada subtipo si puede operar sobre `Mention`.
-
-Una senal de mal diseno es que cada nuevo subtipo obligue a editar muchos `if` o `match` distribuidos por el sistema.
-
-## 5. Traits como contratos extensibles
-
-Un `trait` define operaciones que otros objetos o clases deben ofrecer:
+### Aplicado al laboratorio
 
 ```scala
 trait MentionFilter {
   def isValid(m: Mention): Boolean
 }
-```
 
-El analizador puede depender de `MentionFilter` y no de un filtro puntual. Eso permite reemplazar comportamientos:
-
-```scala
 object ParityFilter extends MentionFilter {
   override def isValid(m: Mention): Boolean =
     m.text.length % 2 == 0
 }
 ```
 
-Si aparece un `UpperCaseFilter`, un `MinimumLengthFilter` o un filtro de articulos, se agrega otra implementacion del trait. No hace falta reescribir `MentionAnalyzer.filterValid`.
-
-Esta forma de diseno corresponde al principio de depender de abstracciones: el cliente del filtro solo necesita saber que existe `isValid`.
-
-## 6. Objetos singleton
-
-En Scala, `object` define un singleton: existe una unica instancia. Es adecuado para filtros sin estado mutable:
+### Variantes copiables
 
 ```scala
-object ParityFilter extends MentionFilter
+object HashtagOnlyFilter extends MentionFilter {
+  override def isValid(m: Mention): Boolean =
+    m.text.startsWith("#")
+}
 ```
-
-Si el filtro necesitara configuracion, por ejemplo una longitud minima configurable, podria convenir una clase:
 
 ```scala
 final class MinimumLengthFilter(minLength: Int) extends MentionFilter {
@@ -117,64 +112,165 @@ final class MinimumLengthFilter(minLength: Int) extends MentionFilter {
 }
 ```
 
-## 7. Colecciones idiomaticas en Scala
+### Como adaptar en parcial
 
-Scala combina muy bien POO con operaciones funcionales sobre colecciones.
+- Usa `object` si el filtro no necesita datos configurables.
+- Usa `final class` si el filtro necesita parametros, como `minLength`.
+- El analizador debe recibir el trait, no una implementacion concreta.
+- Dentro del filtro usa datos publicos de la clase base o metodos polimorficos.
 
-`filter` conserva elementos:
+## 3. Transformacion Polimorfica (Map) (Template)
 
-```scala
-mentions.filter(filter.isValid)
-```
+**Usalo cuando pidan:** extraer descripciones, nombres, tipos, formatos,
+resumenes o convertir `List[Entidad]` en `List[String]` u otra lista de igual
+cantidad de elementos.
 
-`map` transforma elementos:
-
-```scala
-mentions.map(_.describe)
-```
-
-`foreach` ejecuta una accion por cada elemento, por ejemplo imprimir:
+### Template generico
 
 ```scala
-mentions.foreach(m => println(m.describe))
+def getDescriptions(entities: List[BaseEntity]): List[String] = {
+  // Envia el mismo mensaje a todos. Cada objeto sabe como responder.
+  entities.map(_.describe) // CAMBIAR AQUI: describe por el metodo pedido
+}
 ```
 
-`groupBy` agrupa por una clave:
+### Aplicado al laboratorio
 
 ```scala
-mentions.groupBy(_.mentionType)
+def descriptions(mentions: List[Mention]): List[String] =
+  mentions.map(_.describe)
 ```
 
-El resultado de `groupBy(_.mentionType)` tiene tipo conceptual `Map[String, List[Mention]]`. Para convertirlo en conteos:
+### Variantes copiables
 
 ```scala
-mentions.groupBy(_.mentionType).view.mapValues(_.size).toMap
+def types(mentions: List[Mention]): List[String] =
+  mentions.map(_.mentionType)
 ```
-
-El resultado final es `Map[String, Int]`.
-
-## 8. Checklist mental para examenes
-
-Antes de entregar, revisa:
-
-- No preguntaste por clases concretas con `isInstanceOf`, `asInstanceOf` o `getClass`.
-- No usaste `if` o `match` para decidir como tratar cada subtipo.
-- Las firmas pedidas se conservan exactamente.
-- El comportamiento especifico esta en la clase u objeto especifico.
-- El codigo cliente depende de tipos abstractos cuando corresponde.
-- Agregar un nuevo subtipo no obliga a reescribir el procesamiento general.
-- Agregar una nueva heuristica implica implementar el trait, no modificar toda la arquitectura.
-
-## 9. Lectura de los tests como especificacion
-
-Los tests no son solo verificacion: tambien son una forma precisa de leer el enunciado.
-
-Ejemplo:
 
 ```scala
-mention.mentionType shouldBe "Usuario"
+def rawTexts(mentions: List[Mention]): List[String] =
+  mentions.map(_.text)
 ```
 
-Esto fija el valor exacto esperado. Si devuelves `"User"` o `"usuario"`, el concepto puede estar bien, pero la implementacion no satisface la especificacion del laboratorio.
+### Como adaptar en parcial
 
-Cuando un test crea un subtipo nuevo dentro de la prueba, como `UrlMention`, esta verificando extensibilidad real: el analizador debe funcionar con un subtipo que no existia cuando escribiste el codigo principal.
+- Usa `map` cuando entra una lista y sale otra lista con la misma cantidad.
+- Evita `if` o `match` para armar strings segun el subtipo.
+- Si el formato depende del subtipo, movelo a un metodo de la clase base y
+  sobrescribilo o alimentalo desde un metodo abstracto.
+
+## 4. Filtrado Polimorfico (Filter) (Template)
+
+**Usalo cuando pidan:** conservar solo elementos validos, aplicar reglas de
+negocio, descartar casos o procesar una lista usando un trait.
+
+### Template generico
+
+```scala
+def filterValid(entities: List[BaseEntity], filter: EntityFilter): List[BaseEntity] = {
+  // Delega la validacion al contrato recibido.
+  entities.filter(filter.isValid) // CAMBIAR AQUI: isValid por el metodo del trait
+}
+```
+
+### Aplicado al laboratorio
+
+```scala
+def filterValid(mentions: List[Mention], filter: MentionFilter): List[Mention] =
+  mentions.filter(filter.isValid)
+```
+
+### Variante con condicion directa
+
+```scala
+def onlyHashtags(mentions: List[Mention]): List[Mention] =
+  mentions.filter(_.text.startsWith("#"))
+```
+
+### Como adaptar en parcial
+
+- Usa `filter` cuando la salida sea una lista con menos o igual cantidad.
+- Si la consigna recibe un filtro por parametro, usa ese parametro.
+- No escribas `mentions.filter(ParityFilter.isValid)` si la firma recibe
+  `filter: MentionFilter`; eso rompe la extensibilidad.
+
+## 5. Estadisticas: Agrupar y Contar (Template)
+
+**Usalo cuando pidan:** devolver `Map[String, Int]`, `Map[Tipo, Int]`, conteos,
+estadisticas por tipo, cantidades por categoria o frecuencia de apariciones.
+
+### Template generico
+
+```scala
+def countByType(entities: List[BaseEntity]): Map[String, Int] = {
+  entities
+    .groupBy(_.entityType) // CAMBIAR AQUI: propiedad usada como clave
+    .view
+    .mapValues(_.size)
+    .toMap
+}
+```
+
+### Aplicado al laboratorio
+
+```scala
+def countByType(mentions: List[Mention]): Map[String, Int] =
+  mentions.groupBy(_.mentionType).view.mapValues(_.size).toMap
+```
+
+### Lectura del tipo paso a paso
+
+```text
+List[Mention]
+  -> groupBy(_.mentionType)
+  -> Map[String, List[Mention]]
+  -> view.mapValues(_.size)
+  -> MapView[String, Int]
+  -> toMap
+  -> Map[String, Int]
+```
+
+### Variantes copiables
+
+Contar por texto exacto:
+
+```scala
+def countByText(mentions: List[Mention]): Map[String, Int] =
+  mentions.groupBy(_.text).view.mapValues(_.size).toMap
+```
+
+Contar despues de filtrar:
+
+```scala
+def countValidByType(
+    mentions: List[Mention],
+    filter: MentionFilter
+): Map[String, Int] =
+  mentions
+    .filter(filter.isValid)
+    .groupBy(_.mentionType)
+    .view
+    .mapValues(_.size)
+    .toMap
+```
+
+### Como adaptar en parcial
+
+- La clave del `groupBy` debe coincidir con lo que pida el enunciado.
+- Si la firma devuelve `Map[String, Int]`, la clave debe ser `String`.
+- Si usas `.view.mapValues`, agrega `.toMap` al final.
+- El orden de impresion de un `Map` no forma parte del contrato.
+
+## Checklist rapido antes de entregar
+
+- Las firmas publicas coinciden exactamente con la consigna.
+- No preguntaste por subtipos con `isInstanceOf`, `asInstanceOf`, `getClass` o
+  `match` cuando alcanzaba con polimorfismo.
+- Cada subclase implementa solo lo especifico.
+- El comportamiento comun vive en la clase base.
+- Los filtros implementan el trait pedido.
+- Las funciones generales reciben abstracciones (`Mention`, `MentionFilter`) y
+  no clases concretas innecesarias.
+- Los valores esperados por tests respetan mayusculas, espacios y acentos si los
+  hubiera en el enunciado.

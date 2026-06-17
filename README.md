@@ -1,91 +1,42 @@
-# Laboratorio 2 - Analizador Extensible de Textos (Mock Exam)
+# Base de Conocimiento - Parcial Paradigmas (Lab 2)
 
-## Objetivo del proyecto
+Usa este indice como panel de control: entra al patron que necesitas, copia el
+template y adapta solo los nombres marcados en los comentarios.
 
-Este proyecto es un simulacro interactivo para afianzar Programacion Orientada a Objetos en Scala. El objetivo principal es modelar un dominio pequeno pero extensible, detectar menciones de una red social, filtrarlas con heuristicas intercambiables y producir estadisticas usando colecciones.
+## Indice de Patrones de Codigo (Cheat Sheet)
 
-La regla de diseno central es trabajar con polimorfismo: evitar `if`, `match`, `isInstanceOf` o `asInstanceOf` para preguntar por tipos concretos cuando alcanza con enviar un mensaje al objeto.
+Patrones listos para copiar desde [GUT.md](GUT.md):
 
-## Estructura esencial
+| Necesitas resolver... | Patron |
+| --- | --- |
+| Modelar una familia de entidades con clase abstracta y subclases | [1. Jerarquia de Clases](GUT.md#1-jerarquia-de-clases-template) |
+| Definir reglas intercambiables, validadores o filtros | [2. Contratos y Filtros](GUT.md#2-contratos-y-filtros-traits--objects-template) |
+| Convertir una lista de objetos en strings/resultados | [3. Transformacion Polimorfica con map](GUT.md#3-transformacion-polimorfica-map-template) |
+| Quedarte solo con los elementos que cumplen una regla | [4. Filtrado Polimorfico con filter](GUT.md#4-filtrado-polimorfico-filter-template) |
+| Devolver cantidades por tipo en un `Map` | [5. Estadisticas con groupBy](GUT.md#5-estadisticas-agrupar-y-contar-template) |
 
-```text
-.
-├── build.sbt
-├── project/
-│   └── build.properties
-├── README.md
-├── GUT.md
-├── EJERCICIOS.md
-├── src/
-│   ├── main/
-│   │   └── scala/
-│   │       └── lab2/
-│   │           └── textanalysis/
-│   │               └── Mention.scala
-│   └── test/
-│       └── scala/
-│           └── lab2/
-│               └── textanalysis/
-│                   └── MentionSpec.scala
-└── solutions/
-    ├── README.md
-    └── MentionSolution.scala
-```
+## Guia de Resolucion de Consignas
 
-## Como usar el laboratorio
+Recetas por tipo de enunciado desde [EJERCICIOS.md](EJERCICIOS.md):
 
-1. Leer [GUT.md](GUT.md) para repasar los conceptos minimos de POO que se evaluan.
-2. Resolver los `TODO` de [Mention.scala](src/main/scala/lab2/textanalysis/Mention.scala).
-3. Usar [EJERCICIOS.md](EJERCICIOS.md) como guia de resolucion si te bloqueas.
-4. Ejecutar los tests hasta que pasen.
-5. Comparar contra [MentionSolution.scala](solutions/MentionSolution.scala) solo despues de intentar resolverlo.
+| Si el parcial pide... | Receta |
+| --- | --- |
+| Agregar una entidad nueva al modelo | [Caso 1: Agregar una nueva entidad](EJERCICIOS.md#caso-1-agregar-una-nueva-entidad) |
+| Crear un filtro, condicion logica o heuristica | [Caso 2: Crear un nuevo filtro](EJERCICIOS.md#caso-2-crear-un-nuevo-filtro) |
+| Generar reportes, estadisticas o conteos | [Caso 3: Generar reportes y conteos](EJERCICIOS.md#caso-3-generar-reportes-y-conteos) |
+| Procesar listas heterogeneas sin preguntar por subtipos | [Caso 4: Procesamiento de listas heterogeneas](EJERCICIOS.md#caso-4-procesamiento-de-listas-heterogeneas) |
 
-## Comandos
+## Archivos clave del laboratorio
 
-Compilar el proyecto:
+- [src/main/scala/lab2/textanalysis/Mention.scala](src/main/scala/lab2/textanalysis/Mention.scala): esqueleto para practicar.
+- [src/test/scala/lab2/textanalysis/MentionSpec.scala](src/test/scala/lab2/textanalysis/MentionSpec.scala): especificacion ejecutable de lo esperado.
+- [solutions/MentionSolution.scala](solutions/MentionSolution.scala): solucion completa de referencia.
+
+## Comandos utiles
 
 ```bash
 sbt compile
-```
-
-Ejecutar la suite completa:
-
-```bash
 sbt test
-```
-
-Ejecutar solo la compilacion de tests:
-
-```bash
 sbt Test/compile
-```
-
-Ejecutar el programa principal, una vez resueltos los `TODO`:
-
-```bash
 sbt "runMain lab2.textanalysis.MainExamen"
 ```
-
-## Que evalua la suite
-
-- Que `UserMention` y `HashtagMention` implementen correctamente `mentionType`.
-- Que `describe` se herede desde `Mention` y use despacho dinamico.
-- Que `ParityFilter` acepte menciones con longitud par y rechace longitud impar.
-- Que `MentionAnalyzer.filterValid` dependa del contrato `MentionFilter`, no de `ParityFilter` en particular.
-- Que `MentionAnalyzer.descriptions` funcione con nuevos subtipos de `Mention`.
-- Que `MentionAnalyzer.countByType` produzca un `Map[String, Int]`.
-- Que el flujo completo del simulacro conserve `#scala`, `#poo` y `@ada`.
-
-## Archivos de estudio
-
-- [GUT.md](GUT.md): guia teorica compacta sobre herencia, traits, polimorfismo, encapsulacion y colecciones.
-- [EJERCICIOS.md](EJERCICIOS.md): guia practica de resolucion paso a paso.
-- [solutions/MentionSolution.scala](solutions/MentionSolution.scala): solucion completa de referencia.
-
-## Referencias oficiales de Scala
-
-- Scala 3 Book, herramientas de modelado de dominio: https://docs.scala-lang.org/scala3/book/domain-modeling-tools.html
-- Scala 3 Book, modelado orientado a objetos: https://docs.scala-lang.org/scala3/book/domain-modeling-oop.html
-- Scala Tour, traits: https://docs.scala-lang.org/tour/traits.html
-- Scala 3 Book, metodos de colecciones: https://docs.scala-lang.org/scala3/book/collections-methods.html
-- Scala 3 Book, tipos de colecciones y `Map`: https://docs.scala-lang.org/scala3/book/collections-classes.html

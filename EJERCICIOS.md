@@ -1,64 +1,43 @@
-# Guia de Ejercicios
+# Flujos de Resolucion para el Parcial
 
-Este documento acompana las marcas `EJERCICIO` de `src/main/scala/lab2/textanalysis/Mention.scala`. La idea es que puedas resolver o auditar el laboratorio de forma incremental: revisas una responsabilidad, corres los tests y verificas que el diseno sigue siendo polimorfico.
+Usa este archivo como troubleshooting: identifica el sintoma del test o del
+enunciado, salta al caso correspondiente y aplica la receta mecanica. Los
+templates copiables estan en [GUT.md](GUT.md).
 
-En la rama `main`, `Mention.scala` funciona como plantilla y contiene cuerpos `???` para completar. En la rama `Resolution`, el mismo archivo contiene la implementacion completa y los comentarios deben leerse como una explicacion de por que cada decision resuelve el ejercicio.
+Los criterios que mas se repiten en Lab 2 son:
 
-## Antes de empezar
+- **Modelado:** representar el dominio con clases, traits y objetos adecuados.
+- **Polimorfismo:** operar sobre tipos base sin preguntar por subclases.
+- **Encapsulacion:** ubicar cada responsabilidad en la clase u objeto correcto.
+- **Colecciones:** usar `map`, `filter`, `groupBy` y `Map` de forma idiomatica.
 
-No modifiques las firmas publicas. Los tests esperan exactamente estos nombres y tipos:
+## Caso 1: Agregar una nueva entidad
 
-```scala
-def mentionType: String
-def isValid(m: Mention): Boolean
-def filterValid(mentions: List[Mention], filter: MentionFilter): List[Mention]
-def descriptions(mentions: List[Mention]): List[String]
-def countByType(mentions: List[Mention]): Map[String, Int]
-```
+**Sintomas comunes:**
 
-En `main`, puedes cambiar los cuerpos marcados con `???`, pero conserva paquetes, clases, objetos y nombres de metodos. En `Resolution`, verifica que no queden `???` ni `TODO` pendientes en el codigo principal.
+- El test dice `Not found: type X`, `Unresolved reference` o falta una clase.
+- El enunciado pide agregar un nuevo tipo, por ejemplo `UrlMention`,
+  `Technology`, `Publication`, `Organization` o `NamedEntity`.
+- El test instancia `new X(...)` y espera que pueda usarse en una `List[Base]`.
 
-## Correspondencia con `Mention.scala`
+**Receta:**
 
-La guia y el codigo deben mantenerse alineados asi:
+1. Ubica la clase base abstracta del modelo. En este laboratorio es `Mention`.
+2. Verifica que atributo comun recibe el constructor. En `Mention`, es `text`.
+3. Copia el [Snippet 1: Jerarquia de Clases](GUT.md#1-jerarquia-de-clases-template).
+4. Crea la subclase con `extends ClaseBase(...)`.
+5. Implementa los metodos abstractos con el valor exacto que pida el test.
+6. Si la clase base ya tiene comportamiento comun, no lo dupliques.
 
-| Seccion de la guia | Bloque de codigo |
-| --- | --- |
-| Ejercicio 1 | `Mention`, `UserMention`, `HashtagMention` |
-| Ejercicio 2 | `MentionFilter`, `ParityFilter` |
-| Ejercicio 3.A | `MentionAnalyzer.filterValid` |
-| Ejercicio 3.B | `MentionAnalyzer.descriptions` |
-| Ejercicio 3.C | `MentionAnalyzer.countByType` |
-| Flujo completo | `MainExamen.main` |
-
-Si agregas nuevos ejercicios, agrega tambien una marca equivalente en `Mention.scala` y un test que capture el comportamiento esperado.
-
-## Ejercicio 1: clases concretas de la jerarquia
-
-Objetivo: practicar herencia, clases abstractas y despacho dinamico.
-
-Archivo: `src/main/scala/lab2/textanalysis/Mention.scala`.
-
-Debes completar:
+**Aplicado a `Mention`:**
 
 ```scala
-final class UserMention(text: String) extends Mention(text) {
-  override def mentionType: String = ???
-}
-
-final class HashtagMention(text: String) extends Mention(text) {
-  override def mentionType: String = ???
+final class UrlMention(text: String) extends Mention(text) {
+  override def mentionType: String = "URL"
 }
 ```
 
-Razonamiento:
-
-- `Mention` declara `def mentionType: String`, pero no sabe que valor devolver.
-- Cada subtipo concreto debe implementar ese metodo.
-- `describe` ya esta implementado en la clase base y llama a `mentionType`.
-- Por eso no necesitas reescribir `describe` en las clases hijas.
-
-Solucion esperada:
+**Respuestas esperadas del laboratorio base:**
 
 ```scala
 final class UserMention(text: String) extends Mention(text) {
@@ -70,31 +49,30 @@ final class HashtagMention(text: String) extends Mention(text) {
 }
 ```
 
-Tests relacionados:
+**Chequeo mental:**
 
-- `UserMention define su tipo y hereda describe`
-- `HashtagMention define su tipo y hereda describe`
+- `new UserMention("@ada").describe` debe devolver `"[Usuario] @ada"`.
+- Si agregas `UrlMention`, `MentionAnalyzer.descriptions` no deberia cambiar.
 
-## Ejercicio 2: heuristica de filtrado
+## Caso 2: Crear un nuevo filtro
 
-Objetivo: practicar traits como contratos e implementaciones intercambiables.
+**Sintomas comunes:**
 
-Debes completar:
+- El enunciado pide "validar", "aceptar", "rechazar", "conservar",
+  "descartar", "filtrar" o "aplicar una heuristica".
+- El test espera un metodo con retorno `Boolean`.
+- Hay un trait parecido a `MentionFilter`, `EntityFilter`, `Rule` o `Predicate`.
 
-```scala
-object ParityFilter extends MentionFilter {
-  override def isValid(m: Mention): Boolean = ???
-}
-```
+**Receta:**
 
-Razonamiento:
+1. Busca el trait que define el contrato. En este laboratorio es `MentionFilter`.
+2. Copia el [Snippet 2: Contratos y Filtros](GUT.md#2-contratos-y-filtros-traits--objects-template).
+3. Crea un `object` si la regla no tiene configuracion.
+4. Crea una `final class` si la regla necesita parametros.
+5. Implementa la condicion usando datos/metodos del tipo base.
+6. No uses `isInstanceOf` ni `match` para decidir por clase concreta.
 
-- `MentionFilter` exige un metodo `isValid`.
-- `ParityFilter` valida por paridad de longitud.
-- Una mencion es valida si `m.text.length` es par.
-- En Scala, el operador modulo `%` devuelve el resto de la division.
-
-Solucion esperada:
+**Aplicado a `ParityFilter`:**
 
 ```scala
 object ParityFilter extends MentionFilter {
@@ -103,191 +81,196 @@ object ParityFilter extends MentionFilter {
 }
 ```
 
-Ejemplos:
-
-```text
-"@martin" -> longitud 7 -> invalida
-"#scala"  -> longitud 6 -> valida
-"#poo"    -> longitud 4 -> valida
-"@ada"    -> longitud 4 -> valida
-```
-
-Test relacionado:
-
-- `ParityFilter acepta menciones con longitud par y rechaza longitud impar`
-
-## Ejercicio 3: filtrar usando abstracciones
-
-Objetivo: evitar acoplar el analizador a un filtro concreto.
-
-Debes completar:
+**Otras reglas tipicas:**
 
 ```scala
-def filterValid(mentions: List[Mention], filter: MentionFilter): List[Mention] =
-  ???
+object StartsWithHashFilter extends MentionFilter {
+  override def isValid(m: Mention): Boolean =
+    m.text.startsWith("#")
+}
 ```
-
-Razonamiento:
-
-- La funcion recibe cualquier `MentionFilter`.
-- Por lo tanto, no debe mencionar directamente a `ParityFilter`.
-- `List.filter` recibe una funcion que devuelve `Boolean`.
-- `filter.isValid` ya cumple ese contrato.
-
-Solucion esperada:
 
 ```scala
-def filterValid(mentions: List[Mention], filter: MentionFilter): List[Mention] =
-  mentions.filter(filter.isValid)
+final class ContainsTextFilter(fragment: String) extends MentionFilter {
+  override def isValid(m: Mention): Boolean =
+    m.text.contains(fragment)
+}
 ```
 
-Test relacionado:
+**Chequeo mental:**
 
-- `MentionAnalyzer.filterValid usa el filtro recibido`
+- `@ada` tiene longitud 4, entonces `ParityFilter.isValid(...)` debe ser `true`.
+- `@martin` tiene longitud 7, entonces debe ser `false`.
 
-Ese test crea un filtro distinto a `ParityFilter`. Si tu codigo usa directamente `ParityFilter`, el test falla. Esa es una verificacion importante de extensibilidad.
+## Caso 3: Generar reportes y conteos
 
-## Ejercicio 4: obtener descripciones con polimorfismo
+**Sintomas comunes:**
 
-Objetivo: procesar una lista heterogenea sin preguntar por tipos concretos.
+- La firma devuelve `Map[String, Int]`, `Map[Tipo, Int]` o algo equivalente.
+- El enunciado usa palabras como "cantidad", "conteo", "estadistica",
+  "frecuencia", "por tipo", "por categoria" o "agrupar".
+- El test compara contra `Map("A" -> 2, "B" -> 1)`.
 
-Debes completar:
+**Receta:**
 
-```scala
-def descriptions(mentions: List[Mention]): List[String] =
-  ???
-```
+1. Identifica la lista de entrada.
+2. Identifica la clave de agrupacion: tipo, categoria, nombre, texto, etc.
+3. Copia el [Snippet 5: Estadisticas](GUT.md#5-estadisticas-agrupar-y-contar-template).
+4. Cambia solo la expresion dentro de `groupBy`.
+5. Deja `.view.mapValues(_.size).toMap` para obtener un `Map` materializado.
 
-Razonamiento:
-
-- Cada elemento de la lista es visto como `Mention`.
-- Toda `Mention` sabe responder a `describe`.
-- El resultado debe ser una lista de strings.
-- No debes usar `if`, `match`, `isInstanceOf` ni `asInstanceOf`.
-
-Solucion esperada:
-
-```scala
-def descriptions(mentions: List[Mention]): List[String] =
-  mentions.map(_.describe)
-```
-
-Test relacionado:
-
-- `MentionAnalyzer.descriptions procesa menciones polimorficamente`
-
-Ese test agrega una clase `UrlMention` dentro de la prueba. Si tu solucion es realmente polimorfica, funciona sin cambios.
-
-## Ejercicio 5: estadisticas por tipo
-
-Objetivo: usar colecciones de Scala para producir un conteo agrupado.
-
-Debes completar:
-
-```scala
-def countByType(mentions: List[Mention]): Map[String, Int] =
-  ???
-```
-
-Razonamiento:
-
-1. Agrupar menciones por `mentionType`.
-2. Calcular el tamano de cada grupo.
-3. Devolver un `Map[String, Int]`.
-
-Solucion esperada:
+**Aplicado a `Mention`:**
 
 ```scala
 def countByType(mentions: List[Mention]): Map[String, Int] =
   mentions.groupBy(_.mentionType).view.mapValues(_.size).toMap
 ```
 
-Lectura del tipo:
-
-```text
-List[Mention]
-  -> groupBy(_.mentionType)
-  -> Map[String, List[Mention]]
-  -> mapValues(_.size)
-  -> Map[String, Int]
-```
-
-Nota: `Map` no promete un orden de impresion estable. Por eso los tests comparan mapas como valores, no lineas impresas en un orden particular.
-
-Test relacionado:
-
-- `MentionAnalyzer.countByType cuenta menciones por tipo`
-
-## Flujo completo esperado
-
-Entrada:
+**Entrada y salida esperada:**
 
 ```scala
-val mentions = List(
-  new UserMention("@martin"),
+val mentions = List[Mention](
   new HashtagMention("#scala"),
   new HashtagMention("#poo"),
   new UserMention("@ada")
 )
+
+MentionAnalyzer.countByType(mentions)
+// Map("Hashtag" -> 2, "Usuario" -> 1)
 ```
 
-Despues de aplicar `ParityFilter` quedan:
+**Errores comunes:**
 
-```text
-#scala
-#poo
-@ada
-```
+- Olvidar `.toMap`.
+- Agrupar por `_.text` cuando el test espera agrupar por `_.mentionType`.
+- Construir el mapa a mano con casos fijos y perder extensibilidad.
 
-Descripciones esperadas:
+## Caso 4: Procesamiento de listas heterogeneas
 
-```text
-[Hashtag] #scala
-[Hashtag] #poo
-[Usuario] @ada
-```
+**Sintomas comunes:**
 
-Conteo esperado:
+- Tenes una `List[ClaseBase]` con varios subtipos adentro.
+- El enunciado pide obtener descripciones, nombres, formatos o textos.
+- El test agrega una subclase nueva dentro de la prueba para comprobar
+  extensibilidad.
+
+**Receta para transformar:**
+
+1. Si debe salir una lista con la misma cantidad de elementos, usa `map`.
+2. Copia el [Snippet 3: Transformacion Polimorfica](GUT.md#3-transformacion-polimorfica-map-template).
+3. Invoca un metodo definido en la clase base.
+4. No preguntes por subclases.
+
+**Aplicado a `descriptions`:**
 
 ```scala
-Map(
-  "Hashtag" -> 2,
-  "Usuario" -> 1
-)
+def descriptions(mentions: List[Mention]): List[String] =
+  mentions.map(_.describe)
 ```
 
-Al ejecutar `MainExamen`, el orden de las lineas de estadisticas puede variar porque proviene de recorrer un `Map`. Lo importante es que las cantidades sean correctas.
+**Receta para filtrar:**
 
-## Estrategia recomendada de resolucion
+1. Si debe salir una lista con menos o igual cantidad de elementos, usa `filter`.
+2. Copia el [Snippet 4: Filtrado Polimorfico](GUT.md#4-filtrado-polimorfico-filter-template).
+3. Si recibis un filtro por parametro, usalo.
 
-Esta estrategia aplica a la rama `main`. En `Resolution`, usala como checklist de auditoria.
+**Aplicado a `filterValid`:**
 
-1. Implementa solo `UserMention` y `HashtagMention`.
-2. Ejecuta `sbt test` y observa que tests pasan y cuales siguen fallando.
-3. Implementa `ParityFilter`.
-4. Ejecuta nuevamente los tests.
-5. Implementa `filterValid`, luego `descriptions`, luego `countByType`.
-6. Cuando todo pase, compara con `solutions/MentionSolution.scala`.
+```scala
+def filterValid(mentions: List[Mention], filter: MentionFilter): List[Mention] =
+  mentions.filter(filter.isValid)
+```
 
-Si estas trabajando sobre la plantilla sin resolver y solo quieres verificar sintaxis, usa `sbt Test/compile`. Si estas sobre una resolucion completa, usa `sbt test`.
+**Chequeo mental:**
 
-## Errores comunes
-
-- Devolver `"usuario"` en lugar de `"Usuario"`.
-- Reimplementar `describe` innecesariamente en cada clase hija.
-- Escribir `mentions.filter(ParityFilter.isValid)` dentro de `filterValid` e ignorar el filtro recibido.
-- Usar `match` para distinguir `UserMention` de `HashtagMention`.
-- Olvidar `.toMap` despues de `view.mapValues`.
-- Cambiar nombres de clases u objetos y romper los tests.
-
-## Extension sugerida
-
-Cuando termines, intenta agregar una nueva clase:
+Este codigo debe funcionar aunque exista una clase nueva:
 
 ```scala
 final class UrlMention(text: String) extends Mention(text) {
   override def mentionType: String = "URL"
 }
+
+val mentions = List[Mention](
+  new UserMention("@ada"),
+  new HashtagMention("#scala"),
+  new UrlMention("https://scala-lang.org")
+)
+
+MentionAnalyzer.descriptions(mentions)
+// List("[Usuario] @ada", "[Hashtag] #scala", "[URL] https://scala-lang.org")
 ```
 
-Luego prueba que `MentionAnalyzer.descriptions` y `MentionAnalyzer.countByType` funcionen sin modificarlos. Esa es la prueba practica de que el diseno es extensible.
+## Caso 5: Leer tests como especificacion exacta
+
+**Sintomas comunes:**
+
+- Tu idea parece correcta, pero el test falla por un string o una firma.
+- El error muestra una comparacion `expected` vs `actual`.
+- Cambiaste un nombre "para que quede mas claro" y ahora no compila.
+
+**Receta:**
+
+1. Copia nombres de clases, objetos, metodos y parametros desde el test.
+2. Copia strings esperados exactamente: mayusculas, espacios y acentos.
+3. No cambies paquetes ni firmas publicas.
+4. Si el test crea una implementacion alternativa, tu codigo debe depender del
+   trait o clase base, no de una clase concreta.
+
+**Firmas importantes de este laboratorio:**
+
+```scala
+def mentionType: String
+def isValid(m: Mention): Boolean
+def filterValid(mentions: List[Mention], filter: MentionFilter): List[Mention]
+def descriptions(mentions: List[Mention]): List[String]
+def countByType(mentions: List[Mention]): Map[String, Int]
+```
+
+## Flujo de resolucion recomendado
+
+1. Completa primero la jerarquia: `UserMention` y `HashtagMention`.
+2. Corre `sbt test` o `sbt Test/compile` para ver el proximo error.
+3. Implementa el filtro pedido.
+4. Implementa procesamiento de listas con `filter` y `map`.
+5. Implementa estadisticas con `groupBy`.
+6. Revisa que no queden `???`.
+7. Compara con [solutions/MentionSolution.scala](solutions/MentionSolution.scala)
+   solo despues de intentar resolverlo.
+
+## Anti-patrones que suelen desaprobarse
+
+```scala
+// Mal: el analizador queda acoplado a un filtro concreto.
+mentions.filter(ParityFilter.isValid)
+```
+
+```scala
+// Bien: usa el contrato recibido.
+mentions.filter(filter.isValid)
+```
+
+```scala
+// Mal: pregunta por subtipos concretos.
+mentions.map {
+  case _: UserMention => "Usuario"
+  case _: HashtagMention => "Hashtag"
+}
+```
+
+```scala
+// Bien: envia un mensaje polimorfico.
+mentions.map(_.mentionType)
+```
+
+```scala
+// Mal: conteo fijo que no escala a nuevos subtipos.
+Map(
+  "Usuario" -> mentions.count(_.mentionType == "Usuario"),
+  "Hashtag" -> mentions.count(_.mentionType == "Hashtag")
+)
+```
+
+```scala
+// Bien: agrupa por la propiedad polimorfica.
+mentions.groupBy(_.mentionType).view.mapValues(_.size).toMap
+```
