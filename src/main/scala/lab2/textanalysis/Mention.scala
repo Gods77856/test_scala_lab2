@@ -27,14 +27,14 @@ abstract class Mention(val text: String) {
 // Implementar mentionType para una mencion de usuario.
 final class UserMention(text: String) extends Mention(text) {
   // TODO: completar con el tipo exacto que espera la especificacion.
-  override def mentionType: String = ???
+  override def mentionType: String = "Usuario"
 }
 
 // EJERCICIO 1.B:
 // Implementar mentionType para una mencion de hashtag.
 final class HashtagMention(text: String) extends Mention(text) {
   // TODO: completar con el tipo exacto que espera la especificacion.
-  override def mentionType: String = ???
+  override def mentionType: String = "Hashtag"
 }
 
 // EJERCICIO 2: contrato de heuristicas.
@@ -47,7 +47,8 @@ trait MentionFilter {
 // Implementar la heuristica de validacion pedida por los tests.
 object ParityFilter extends MentionFilter {
   // TODO: retornar true cuando la mencion sea valida.
-  override def isValid(m: Mention): Boolean = ???
+  override def isValid(m: Mention): Boolean =
+    m.text.length % 2 == 0
 }
 
 // EJERCICIO 3: procesamiento polimorfico.
@@ -57,20 +58,24 @@ object MentionAnalyzer {
   // TODO: filtrar usando el filtro recibido por parametro.
   // Importante: no acoplar esta funcion a ParityFilter.
   def filterValid(mentions: List[Mention], filter: MentionFilter): List[Mention] =
-    ???
+    mentions.filter(filter.isValid)
 
   // EJERCICIO 3.B:
   // TODO: obtener las descripciones llamando a describe en cada Mention.
   // Importante: no preguntar si la mencion es UserMention o HashtagMention.
   def descriptions(mentions: List[Mention]): List[String] =
-    ???
+    mentions.map(_.describe)
 
   // EJERCICIO 3.C:
   // TODO: calcular cuantas menciones hay de cada tipo.
   // Resultado esperado por la firma: Map[String, Int].
   // Nota: el orden de impresion del Map no forma parte del contrato.
   def countByType(mentions: List[Mention]): Map[String, Int] =
-    ???
+    mentions
+      .groupBy(_.mentionType)
+      .view
+      .mapValues(_.size)
+      .toMap
 }
 
 // Programa de demostracion. Una vez resueltos los TODO se puede ejecutar con:

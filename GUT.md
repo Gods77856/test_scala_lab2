@@ -395,10 +395,10 @@ def loadFromFile(filePath: String, entityType: String): List[NamedEntity] =
 
 **Usalo cuando pidan:** completar `Analyzer.detectEntities(text, dictionary)`.
 
-La consigna dice: recorrer el diccionario y conservar solo las entidades cuyo
-`text` aparece mencionado en el texto analizado. Si una entidad aparece mas de
-una vez en el texto, debe retornarse una sola vez. Como el diccionario ya tiene
-una sola instancia por entidad, alcanza con `filter`.
+Recorre el diccionario y conserva las entidades que reconocen el texto. Si una
+entidad aparece mas de una vez, debe retornarse una sola vez. Como el
+diccionario ya tiene una instancia por entidad, alcanza con `filter`. La politica
+de busqueda vive en `matches`, no en el analizador.
 
 ```scala
 object Analyzer {
@@ -406,13 +406,18 @@ object Analyzer {
       text: String,
       dictionary: List[NamedEntity]
   ): List[NamedEntity] =
-    dictionary.filter(entity => text.contains(entity.text))
+    dictionary.filter(_.matches(text))
 }
 ```
 
-### Variante case-insensitive
+La implementacion segura de `matches`, incluyendo fronteras, case sensitivity y
+entidades como `C++`, esta en el [Snippet 11](#11-matching-polimorfico-y-seguro-template).
 
-Usala solo si el enunciado o los tests aceptan no distinguir mayusculas:
+### Variante legacy: substring uniforme
+
+Usala solo si un esqueleto viejo **no tiene `matches`** y el enunciado pide
+explicitamente substring case-insensitive. Produce falsos positivos como `Java`
+dentro de `JavaScript`, por lo que no sirve para el parcial 2026:
 
 ```scala
 def detectEntities(
@@ -456,7 +461,7 @@ object Formatters {
     val header = "Post: \"" + postTitle + "\""
 
     if (entities.isEmpty) {
-      s"$header\n  (sin entidades detectadas)"
+      s"$header\nEntidades detectadas:\n  (sin entidades detectadas)"
     } else {
       val entityLines = entities.map(entity => s"  ${entity.describe}")
 
@@ -638,6 +643,180 @@ Defensa: este `match` existe porque el esqueleto no dejo expresar la jerarquia
 como metodo polimorfico. Si podes elegir, preferi la version con
 `hierarchyTypes` dentro de las clases.
 
+## 11. Matching Polimorfico y Seguro (Template)
+
+**Usalo cuando pidan:** evitar falsos positivos, variar sensibilidad a
+mayusculas por subtipo, reconocer entidades con espacios o simbolos y delegar
+la busqueda a cada entidad.
+
+No uses `\b` como solucion general: falla con entidades que terminan en
+simbolos, por ejemplo `C++`. Si la consigna dice que no puede haber letras o
+digitos adyacentes, expresa exactamente esa frontera:
+
+```scala
+import java.util.regex.Pattern
+
+abstract class NamedEntity(val text: String) {
+  def entityType: String
+
+  protected final def boundedPattern(caseInsensitive: Boolean): Pattern = {
+    val source =
+      s"(?<![\\p{L}\\p{N}])${Pattern.quote(text)}(?![\\p{L}\\p{N}])"
+    val flags =
+      if (caseInsensitive) Pattern.CASE_INSENSITIVE | Pattern.UNICODE_CASE
+      else 0
+    Pattern.compile(source, flags)
+  }
+
+  def matches(targetText: String): Boolean =
+    boundedPattern(caseInsensitive = true).matcher(targetText).find()
+}
+```
+
+Overrides copiables:
+
+```scala
+class Technology(text: String) extends NamedEntity(text) {
+  override def entityType: String = "Technology"
+  override def matches(targetText: String): Boolean =
+    boundedPattern(caseInsensitive = false).matcher(targetText).find()
+}
+
+class Person(text: String) extends NamedEntity(text) {
+  override def entityType: String = "Person"
+  override def matches(targetText: String): Boolean = targetText.contains(text)
+}
+```
+
+`Pattern.quote` es obligatorio cuando `text` viene de un diccionario: impide
+que `+`, `.`, `(` u otros metacaracteres cambien el significado de la regex.
+
+El analizador solo coordina y aprovecha despacho dinamico:
+
+```scala
+def detectEntities(
+    text: String,
+    dictionary: List[NamedEntity]
+): List[NamedEntity] =
+  dictionary.filter(_.matches(text))
+```
+
+## 12. Propiedad Heredable y Filtro Compuesto (Template)
+
+**Usalo cuando pidan:** un valor por defecto en la jerarquia, excepciones por
+clase y deteccion que combine matching con una regla de negocio.
+
+```scala
+abstract class NamedEntity(val text: String) {
+  def entityType: String
+  def matches(targetText: String): Boolean = ???
+  def isRelevant: Boolean = true
+}
+
+class Organization(text: String) extends NamedEntity(text) {
+  override def entityType: String = "Organization"
+  override def isRelevant: Boolean = false
+}
+
+class University(text: String) extends Organization(text) {
+  override def entityType: String = "University"
+  override def isRelevant: Boolean = true
+}
+
+def detectRelevant(
+    text: String,
+    dictionary: List[NamedEntity]
+): List[NamedEntity] =
+  dictionary.filter(entity => entity.isRelevant && entity.matches(text))
+```
+
+Conserva `detectEntities`: dos consumidores pueden necesitar universos
+distintos. El orden `isRelevant && matches` evita buscar texto cuando la entidad
+ya fue descartada.
+
+## 13. Nueva Rama de Jerarquia e Integracion (Template)
+
+**Usalo cuando pidan:** agregar una clase abstracta intermedia y una clase hoja.
+
+```scala
+abstract class Event(text: String) extends NamedEntity(text)
+
+class Conference(text: String) extends Event(text) {
+  override def entityType: String = "Conference"
+}
+```
+
+Checklist de integracion de cualquier subtipo nuevo:
+
+1. Definir la clase y solo los overrides pedidos.
+2. Agregar el caso a la factory de `Dictionary`.
+3. Crear o actualizar el archivo de datos.
+4. Agregar la carga a `loadAll`.
+5. Probar que los metodos heredados tengan el comportamiento correcto.
+
+## 14. Formato Agrupado con Doble Orden (Template)
+
+**Usalo cuando pidan:** agrupar por tipo, contar, ordenar grupos y ordenar
+elementos dentro de cada grupo.
+
+```scala
+def formatGroupedNERResult(
+    postTitle: String,
+    entities: List[NamedEntity]
+): String = {
+  val header = s"""Post: "$postTitle"\nEntidades detectadas:"""
+  val body =
+    if (entities.isEmpty) "  (sin entidades detectadas)"
+    else {
+      entities
+        .groupBy(_.entityType)
+        .toList
+        .sortBy(_._1)
+        .flatMap { case (entityType, group) =>
+          val groupHeader = s"  $entityType (${group.size}):"
+          val entityLines = group.sortBy(_.text).map(e => s"    ${e.text}")
+          groupHeader :: entityLines
+        }
+        .mkString("\n")
+    }
+
+  s"$header\n$body"
+}
+```
+
+La forma intermedia es:
+
+```text
+List[NamedEntity]
+  -> Map[String, List[NamedEntity]]
+  -> List[(String, List[NamedEntity])]
+  -> List[String]
+  -> String
+```
+
+## 15. Dos Flujos Simultaneos en Main (Template)
+
+**Usalo cuando pidan:** mostrar datos filtrados pero calcular estadisticas sobre
+todos los datos.
+
+```scala
+val allDetected = titles.flatMap { title =>
+  val allEntities = Analyzer.detectEntities(title, dictionary)
+  val visibleEntities = Analyzer.detectRelevant(title, dictionary)
+  println(Formatters.formatGroupedNERResult(title, visibleEntities))
+  allEntities
+}
+
+val counts = Analyzer.countByType(allDetected)
+println(Formatters.formatEntityStats(counts))
+```
+
+El valor final del bloque de `flatMap` es deliberadamente `allEntities`. No
+reutilices `visibleEntities` para las estadisticas si la consigna dice “todas”.
+
+La solucion completa y el analisis de cada punto estan en
+[PARCIAL_EVALUADO.md](PARCIAL_EVALUADO.md).
+
 ## Checklist rapido antes de entregar
 
 - Las firmas publicas coinciden exactamente con la consigna.
@@ -650,3 +829,9 @@ como metodo polimorfico. Si podes elegir, preferi la version con
   no clases concretas innecesarias.
 - Los valores esperados por tests respetan mayusculas, espacios y acentos si los
   hubiera en el enunciado.
+- Probaste entidades con metacaracteres (`C++`, `.NET`) y falsos prefijos
+  (`Java` dentro de `JavaScript`).
+- Si hay dos detectores, verificaste cual alimenta la pantalla y cual las
+  estadisticas.
+- Todo `Map` que se imprime con orden explicito se convirtio y ordeno antes.
+- Una entidad nueva fue integrada tambien en `Dictionary` y `loadAll`.

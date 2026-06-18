@@ -290,12 +290,12 @@ Una vez creados los objetos, el resto del sistema debe operar con polimorfismo.
 
 - El parcial pide completar `Analyzer.detectEntities(text, dictionary)`.
 - Te dan un texto libre y una `List[NamedEntity]`.
-- Debes devolver las entidades cuyo `entity.text` aparece dentro del texto.
+- Debes devolver las entidades cuyo metodo `matches` reconoce el texto.
 
 **Receta:**
 
 1. Recorre el diccionario, no el texto palabra por palabra.
-2. Conserva las entidades donde `text.contains(entity.text)` sea verdadero.
+2. Conserva las entidades donde `entity.matches(text)` sea verdadero.
 3. Usa `filter`, porque queres una sublista del diccionario.
 4. No dupliques entidades por cantidad de apariciones en el texto.
 
@@ -307,11 +307,17 @@ object Analyzer {
       text: String,
       dictionary: List[NamedEntity]
   ): List[NamedEntity] =
-    dictionary.filter(entity => text.contains(entity.text))
+    dictionary.filter(_.matches(text))
 }
 ```
 
-**Si el test pide ignorar mayusculas:**
+La clase base y sus subtipos deciden mayusculas y fronteras. Ver
+[Caso 12](#caso-12-evitar-falsos-positivos-con-matching-polimorfico).
+
+**Solo para esqueletos legacy sin `matches`:**
+
+La siguiente variante ignora mayusculas pero produce falsos positivos. No usarla
+en el parcial 2026:
 
 ```scala
 def detectEntities(
@@ -349,7 +355,7 @@ def formatNERResult(postTitle: String, entities: List[NamedEntity]): String = {
   val header = "Post: \"" + postTitle + "\""
 
   if (entities.isEmpty) {
-    s"$header\n  (sin entidades detectadas)"
+    s"$header\nEntidades detectadas:\n  (sin entidades detectadas)"
   } else {
     val entityLines = entities.map(entity => s"  ${entity.describe}")
 
@@ -491,6 +497,92 @@ El texto y el comportamiento de descripcion estan en la entidad. La carga de
 archivos esta en `Dictionary`/`FileIO`. La deteccion y conteo estan en
 `Analyzer`. El formato de strings esta en `Formatters`.
 
+## Caso 12: Evitar falsos positivos con matching polimorfico
+
+**Sintomas comunes:**
+
+- `Java` no debe detectarse dentro de `JavaScript`.
+- `C++` o `.NET` deben funcionar aunque contengan metacaracteres.
+- Algunos subtipos distinguen mayusculas y otros no.
+
+**Receta:**
+
+1. Agrega `matches` en la clase base.
+2. Construye fronteras con `(?<![\p{L}\p{N}])` y
+   `(?![\p{L}\p{N}])` si esa es la definicion del enunciado.
+3. Escapa la entidad con `Pattern.quote`.
+4. Sobrescribe solo en las clases cuya politica cambia.
+5. Reemplaza la condicion del `Analyzer` por `_.matches(text)`.
+
+No uses `\b` automaticamente. No hay frontera de palabra despues del ultimo
+`+` de `C++` cuando lo sigue un espacio. Copia la implementacion completa del
+[Snippet 11](GUT.md#11-matching-polimorfico-y-seguro-template).
+
+**Tests minimos:** `Java`/`JavaScript`, `C++`/`C++17`, mayusculas, parentesis y
+una entidad de varias palabras.
+
+## Caso 13: Agregar relevancia y una rama de clases
+
+**Sintomas comunes:**
+
+- El enunciado agrega un metodo concreto con valor por defecto.
+- Un padre cambia el valor y una hoja debe volver a cambiarlo.
+- Se agrega una clase abstracta intermedia y una concreta.
+
+**Receta:**
+
+1. Pon el default en la clase base, por ejemplo `isRelevant = true`.
+2. Sobrescribe `false` en los padres indicados.
+3. Sobrescribe `true` en las hojas que sean excepciones.
+4. Deja abstracta una clase intermedia si no tiene un `entityType` propio.
+5. Integra la hoja en la factory, el archivo de datos y `loadAll`.
+
+Para el parcial evaluado, `Conference` hereda relevancia y matching de
+`NamedEntity`; `ProgrammingLanguage` hereda el matching case-sensitive de
+`Technology`, pero sobrescribe su relevancia. Ver [Snippets 12 y 13](GUT.md#12-propiedad-heredable-y-filtro-compuesto-template).
+
+## Caso 14: Agrupar, contar y ordenar en dos niveles
+
+**Sintomas comunes:**
+
+- Piden un encabezado por tipo con cantidad.
+- Los tipos y los elementos deben estar ordenados.
+- La salida es una unica cadena multilinea.
+
+**Receta:**
+
+1. `groupBy(_.entityType)` para obtener el mapa de grupos.
+2. `.toList.sortBy(_._1)` para ordenar categorias.
+3. `flatMap` porque cada categoria produce encabezado y varias lineas.
+4. Dentro del bloque, `group.sortBy(_.text)`.
+5. Unir una sola vez con `.mkString("\n")`.
+6. Preservar exactamente el caso vacio del formatter anterior.
+
+No formatees con `describe` si el ejemplo pide solo `text`. Usa el
+[Snippet 14](GUT.md#14-formato-agrupado-con-doble-orden-template).
+
+## Caso 15: Separar datos visibles de datos estadisticos
+
+**Sintomas comunes:**
+
+- La pantalla usa un filtro, pero el total final usa todos los resultados.
+- Dos metodos de deteccion deben coexistir.
+
+**Receta:**
+
+```scala
+val allDetected = titles.flatMap { title =>
+  val allEntities = Analyzer.detectEntities(title, dictionary)
+  val visibleEntities = Analyzer.detectRelevant(title, dictionary)
+  println(Formatters.formatGroupedNERResult(title, visibleEntities))
+  allEntities
+}
+```
+
+El ultimo valor del bloque es lo que acumula `flatMap`. Si devuelves
+`visibleEntities`, el programa compila pero las estadisticas quedan
+semanticamente mal. Ver [Snippet 15](GUT.md#15-dos-flujos-simultaneos-en-main-template).
+
 ## Flujo de resolucion recomendado
 
 Para el esqueleto chico de practica (`Mention.scala`):
@@ -512,6 +604,9 @@ Para un esqueleto parecido a la consigna real del Lab 2:
 6. Si aparece el punto estrella, agrega conteos jerarquicos.
 7. Recien al final compara con las soluciones explicadas en [GUT.md](GUT.md) y
    en este archivo.
+
+Para el parcial evaluado de 2026, seguir ademas la auditoria y solucion completa
+de [PARCIAL_EVALUADO.md](PARCIAL_EVALUADO.md).
 
 ## Anti-patrones que suelen desaprobarse
 
